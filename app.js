@@ -224,13 +224,32 @@ async function loadPdf(f) {
   const n = req ? Math.min(req.baseCount, inf.length) : inf.length;
   return inf.slice(0, n).map((_, index) => ({ id: uid("p"), src, index, rot: 0, annots: [] }));
 }
+/* Paper for image pages: "fit" (each page the shape of its image, as before), "a4" or "letter", with "none" or "small" margins.
+   Chosen when starting Images to PDF, remembered on this device. On paper, each image is centred and fitted inside the margins,
+   turning the page to landscape when the image is wider than tall. The image is placed on the sheet when it is opened, so the
+   page behaves like any other in every tool (annotations, signing, numbering, download). */
+const PAPER = { a4: [595.28, 841.89], letter: [612, 792] };
+const imgPaper = () => { try { return JSON.parse(localStorage.getItem("ilw-img-paper")) || { size: "fit", margin: "none" }; } catch { return { size: "fit", margin: "none" }; } };
 async function loadImage(f) {
   const bmp = await createImageBitmap(f, { imageOrientation: "from-image" }).catch(async () => { const i = new Image(); i.src = URL.createObjectURL(f); await i.decode(); return i; });
-  const W = bmp.width, H = bmp.height, k = Math.min(1, 3000 / Math.max(W, H)), c = document.createElement("canvas");
-  c.width = Math.round(W * k); c.height = Math.round(H * k);
-  const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(bmp, 0, 0, c.width, c.height);
+  const W = bmp.width, H = bmp.height, pref = imgPaper(), paper = PAPER[pref.size];
+  const c = document.createElement("canvas"), x = c.getContext("2d");
+  let w, h;
+  if (paper) {
+    const land = W > H, pw = land ? paper[1] : paper[0], ph = land ? paper[0] : paper[1], m = pref.margin === "small" ? 28.35 : 0;   // 28.35 pt = 1 cm
+    const S = 2.5;                                                   // pixels per point: about 180 dpi, sharp in print and on screen
+    c.width = Math.round(pw * S); c.height = Math.round(ph * S);
+    x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
+    const fit = Math.min((pw - 2 * m) / W, (ph - 2 * m) / H), dw = W * fit, dh = H * fit;
+    x.drawImage(bmp, Math.round(((pw - dw) / 2) * S), Math.round(((ph - dh) / 2) * S), Math.round(dw * S), Math.round(dh * S));
+    w = pw; h = ph;
+  } else {
+    const k = Math.min(1, 3000 / Math.max(W, H));
+    c.width = Math.round(W * k); c.height = Math.round(H * k);
+    x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(bmp, 0, 0, c.width, c.height);
+    const pt = Math.min(1, 842 / (Math.max(W, H) * .75)); w = W * .75 * pt; h = H * .75 * pt;
+  }
   const jpg = new Uint8Array(await (await new Promise(r => c.toBlob(r, "image/jpeg", .92))).arrayBuffer());
-  const pt = Math.min(1, 842 / (Math.max(W, H) * .75)), w = W * .75 * pt, h = H * .75 * pt;
   const src = sources.push({ kind: "image", name: f.name, jpg, w, h, canvas: c }) - 1; count("opens");
   return [{ id: uid("p"), src, index: 0, rot: 0, annots: [] }];
 }
@@ -875,7 +894,7 @@ const TASKS = [
   ["Read aloud, paper and voice notes", "class", "M4 19V5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-2zM8 7h6M8 11h8"],
 ];
 $("#tasks").innerHTML = TASKS.map(([n, , d], i) => `<button class="task" data-task="${i}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>${n}</button>`).join("");
-$("#tasks").onclick = e => { const b = e.target.closest("[data-task]"); if (!b) return; const [, t, , extra] = TASKS[+b.dataset.task]; if (extra === "mark") { location.href = "marking.html"; return; } if (extra === "qbank") { location.href = "questions.html"; return; } if (extra === "cite") { location.href = "cite.html"; return; } if (extra === "maths") { location.href = "maths.html"; return; } pick(extra === "image/*" ? "image/*" : extra === "docx" ? ".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" : extra === "pptx" ? ".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation" : "application/pdf,image/*,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation", t); };
+$("#tasks").onclick = async e => { const b = e.target.closest("[data-task]"); if (!b) return; const [, t, , extra] = TASKS[+b.dataset.task]; if (extra === "image/*" && !(await choosePaper())) return; if (extra === "mark") { location.href = "marking.html"; return; } if (extra === "qbank") { location.href = "questions.html"; return; } if (extra === "cite") { location.href = "cite.html"; return; } if (extra === "maths") { location.href = "maths.html"; return; } pick(extra === "image/*" ? "image/*" : extra === "docx" ? ".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" : extra === "pptx" ? ".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation" : "application/pdf,image/*,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation", t); };
 $("#tray").addEventListener("click", e => { if (e.target === e.currentTarget) pick(); });
 $("#numOn").addEventListener("change", () => { if ($("#numOn").checked) toast("Page numbers will be added when you download"); });
 
@@ -1362,3 +1381,34 @@ window.dispatchEvent(new Event("ifleavesweave-ready"));
   await addFiles([new File([got.blob], got.name || "drawing.png", { type: got.blob.type || "image/png" })]);
   if (typeof toast === "function") toast("Opened from another If Leaves Weave tool. Add notes, sign it or redact it, then download the PDF.", 6000);
 })();
+
+
+/* ============ Images to PDF: choose the paper ============ */
+function choosePaper() {
+  return new Promise(done => {
+    const cur = imgPaper(), d = document.createElement("dialog");
+    d.className = "paperdlg"; d.setAttribute("aria-labelledby", "ppT");
+    const opt = (name, v, label, on) => `<label><input type="radio" name="${name}" value="${v}"${on ? " checked" : ""}> ${label}</label>`;
+    d.innerHTML = `<form method="dialog"><h2 id="ppT">Images to PDF</h2><p>Choose the page size. Each image is centred and fitted on its page.</p>
+      <fieldset><legend>Page size</legend>${opt("sz", "fit", "Fit each image (pages the shape of the image)", cur.size === "fit")}${opt("sz", "a4", "A4", cur.size === "a4")}${opt("sz", "letter", "US Letter", cur.size === "letter")}</fieldset>
+      <fieldset><legend>Margins</legend>${opt("mg", "none", "None", cur.margin !== "small")}${opt("mg", "small", "Small (1 cm)", cur.margin === "small")}</fieldset>
+      <div class="ppRow"><button value="cancel" class="ppGhost">Cancel</button><button value="ok" class="ppGo">Choose images</button></div></form>`;
+    if (!document.getElementById("paperCss")) {
+      const st = document.createElement("style"); st.id = "paperCss";
+      st.textContent = `.paperdlg{border:1px solid var(--line,#ddd);border-radius:16px;padding:18px 20px;max-width:min(420px,92vw);background:var(--card,#fff);color:inherit}.paperdlg::backdrop{background:rgba(0,0,0,.35)}
+        .paperdlg h2{margin:0 0 4px;font-size:18px}.paperdlg p{margin:0 0 12px;opacity:.8}.paperdlg fieldset{border:0;padding:0;margin:0 0 12px}.paperdlg legend{font-weight:700;margin-bottom:4px}
+        .paperdlg label{display:flex;gap:8px;align-items:center;padding:4px 0}.ppRow{display:flex;gap:8px;justify-content:flex-end}
+        .paperdlg button{font:inherit;font-weight:700;border-radius:999px;padding:8px 14px;cursor:pointer;border:1px solid var(--line,#ccc);background:transparent;color:inherit}.ppGo{background:var(--accent,#2f6f4f)!important;color:#fff!important;border-color:transparent!important}`;
+      document.head.append(st);
+    }
+    document.body.append(d);
+    d.addEventListener("close", () => {
+      if (d.returnValue === "ok") {
+        const f = new FormData(d.querySelector("form"));
+        try { localStorage.setItem("ilw-img-paper", JSON.stringify({ size: f.get("sz"), margin: f.get("mg") })); } catch {}
+      }
+      const ok = d.returnValue === "ok"; d.remove(); done(ok);
+    });
+    d.showModal(); d.querySelector(".ppGo").focus();
+  });
+}

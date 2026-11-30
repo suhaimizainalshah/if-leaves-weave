@@ -21,6 +21,7 @@ The **home page** (`home.html`) lists every tool and your recent work.
 
 ### Pages and editing
 - **Pages:** merge any number of PDFs, images and Word files; drag to reorder (or Move earlier and Move later on phones); rotate, duplicate, delete and insert blank pages; download selected pages as a new PDF.
+- **Images to PDF:** choose **Images to PDF** on the start screen, then the page size: **fit each image** (each page the shape of its image), **A4** or **US Letter**, with no margins or small ones (1 cm). On paper, each image is centred and fitted, and a wide image gets a landscape page. Your choice is remembered on this device.
 - **Edit and sign:** type text anywhere (Helvetica, Times or Courier, any size and colour, bold or italic); add signatures (draw, type in a script font, or upload a photo with its background removed, saved on your device for next time), images, ticks and crosses, highlighter, whiteout, freehand drawing and today’s date. Move, resize, duplicate and delete anything; arrow keys nudge.
 - **Fill form:** finds the PDF’s own fillable fields (text boxes, tick boxes, drop-downs and option buttons) and can lock the answers.
 - **Document properties:** title, author, subject and keywords, in the Pages panel.
@@ -228,3 +229,7 @@ Rows of desks or tables, filled at random or A to Z, with “keep apart” pairs
 
 ## Chronology
 A dated record of significant events for casework and safeguarding: date (or approximate date), category, what happened, its source, significance and the action taken, kept in date order with a timeline that shows clusters. Filter by category, significance or words; export CSV (of what is shown), save a file or print. Everything stays on this device; record facts and sources, use initials, and follow your organisation’s policies.
+
+
+## Tests
+`pip install playwright pillow && python -m playwright install chromium && python tests/test_images_to_pdf.py`: Images to PDF with A4, US Letter and fit-to-image pages.
