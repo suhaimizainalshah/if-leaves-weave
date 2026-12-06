@@ -174,7 +174,7 @@ Licence texts for the Word libraries are in `vendor/LICENSE-*.txt`.
 - **Libraries and fonts:** `vendor/` and `fonts/`.
 
 ## Licence
-This repository does not yet include a licence file, so by default all rights are reserved. To let others reuse the code, add a `LICENSE` file (for example the MIT licence). The bundled third-party libraries keep their own licences, listed above.
+This repository is licensed under the MIT licence — see `LICENSE`. The bundled third-party libraries keep their own licences, listed above.
 
 ## Marking (If Leaves Weave Mark)
 Open **Mark work** (from the start screen or the tool switcher), then drop in a student’s PDF or image.
