@@ -10,6 +10,14 @@ const WallCode = (() => {
     for (let i = 0; i < s.length; i++) o[i] = s.charCodeAt(i); return o; };
   const canZip = typeof CompressionStream === "function";
   const through = async (stream, bytes) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
+  /* Decompressed output is capped while it streams, so a small crafted code cannot expand without limit. */
+  const MAX_UNPACKED = 8e6;
+  async function throughCapped(stream, bytes, cap = MAX_UNPACKED) {
+    const reader = new Blob([bytes]).stream().pipeThrough(stream).getReader(), chunks = []; let total = 0;
+    for (;;) { const { done, value } = await reader.read(); if (done) break;
+      total += value.length; if (total > cap) { await reader.cancel().catch(() => {}); throw new Error("too large"); } chunks.push(value); }
+    const out = new Uint8Array(total); let at = 0; for (const c of chunks) { out.set(c, at); at += c.length; } return out;
+  }
 
   /* "z" = compressed (deflate-raw), "j" = plain JSON, for browsers without compression. */
   async function pack(obj) {
@@ -19,7 +27,7 @@ const WallCode = (() => {
   }
   async function unpack(t) {
     if (typeof t !== "string" || t.length < 2 || t.length > 3e6 || !/^[zj][A-Za-z0-9_-]+$/.test(t)) throw new Error("not a wall code");
-    const bytes = unb64u(t.slice(1)), raw = t[0] === "z" ? await through(new DecompressionStream("deflate-raw"), bytes) : bytes;
+    const bytes = unb64u(t.slice(1)), raw = t[0] === "z" ? await throughCapped(new DecompressionStream("deflate-raw"), bytes) : bytes;
     return JSON.parse(new TextDecoder().decode(raw));
   }
   /* The studio's existing "#import=" door (gzip, base64url), so a shared wall can be saved as your own copy. */
@@ -79,5 +87,5 @@ const WallCode = (() => {
   }
   const REACTIONS = { like: ["♥", "Like", "likes"], star: ["★", "Star", "stars"], vote: ["▲", "Vote", "votes"], none: ["", "", ""] };
   const COLOURS = ["#FFF4C2", "#DDF2E3", "#DCEEFB", "#FBE1E7", "#ECE4FB", "#FFE6CF", "#FFFFFF"];
-  return { pack, unpack, importLink, postCode, readCodes, cleanPost, cleanWall, cleanInvite, shrinkImage, str, url, newId, REACTIONS, COLOURS, canZip };
+  return { pack, unpack, importLink, postCode, readCodes, cleanPost, cleanWall, cleanInvite, shrinkImage, str, url, newId, REACTIONS, COLOURS, canZip, throughCapped, MAX_UNPACKED };
 })();

@@ -2,7 +2,10 @@
 "use strict";
 const App = (() => {
   let docs = [], current = null, inst = null, hist = null, saveT = 0;
-  const body = $("#body"), topbar = $("#topbar"), TOOL = window.IFLEAVES_TOOL || "board", T = TYPES[TOOL];
+  const body = $("#body"), topbar = $("#topbar"),
+    TOOL = { "boards.html": "board", "canvas.html": "whiteboard", "wall.html": "wall", "maps.html": "mindmap",
+             "sociogram.html": "sociogram", "genogram.html": "genogram", "prototype.html": "prototype" }[location.pathname.split("/").pop()] || "board",
+    T = TYPES[TOOL];
   $("#searchIc").innerHTML = ICONS.search;
   try { const th = localStorage.getItem("ifleavesweave-theme"); if (th) document.documentElement.dataset.theme = th; } catch {}
   document.title = T.family;
@@ -38,7 +41,7 @@ const App = (() => {
   }
   function close() { if (inst) { inst.destroy?.(); inst = null; } if (current) persist(current); current = null; hist = null; }
   function open(id) {
-    const doc = docs.find(d => d.id === id); if (!doc) return; if (doc.type !== TOOL) { location.href = `${TYPES[doc.type].page}#${id}`; return; } close(); current = doc; history.replaceState(null, "", "#" + id);
+    const doc = docs.find(d => d.id === id); if (!doc) return; if (doc.type !== TOOL) { location.href = `${TYPES[doc.type].page}#${id}`; return; } if (doc.type === "board") doc.data = Modules.board.clean(doc.data) || Modules.board.blank(); close(); current = doc; history.replaceState(null, "", "#" + id);
     body.innerHTML = ""; body.className = "body"; const stage = h("div", { class: "stage" }), insp = h("aside", { class: "insp", "aria-label": "Details" }); body.append(stage, insp);
     renderTop(doc);
     const ctx = { doc, stage, insp, body, changed, toast, setView: el => { const s = $("#viewSlot"); s.innerHTML = ""; if (el) s.append(el); }, setTools: el => { const s = $("#toolSlot"); s.innerHTML = ""; if (el) s.append(el); }, openInspector: () => body.classList.add("insp-open"), noInspector: on => body.classList.toggle("no-insp", on) };
@@ -143,7 +146,7 @@ const App = (() => {
       <div class="row">${starts[0] ? `<button class="btn primary" data-start="${starts[0][4]}">${esc(starts[0][1])}</button>` : ""}<button class="btn" data-new="${TOOL}">Start blank</button><button class="btn" data-tour>How it works</button></div></section>
       <section class="section"><h2>Start with</h2><div class="starts"><button class="start" data-new="${TOOL}">${ICONS.plus}<b>Blank ${esc(T.name.toLowerCase())}</b><small>Start from nothing</small></button>${starts.map(([t, n, d, , i]) => `<button class="start" data-start="${i}">${ICONS[TYPES[t].icon]}<b>${esc(n)}</b><small>${esc(d)}</small></button>`).join("")}</div></section>
       <section class="section"><h2>Other If Leaves Weave tools</h2><div class="recent">${FAMILY.filter(f => f[4] !== TOOL && f[0] !== "home.html").map(([href, name, blurb, icon]) => `<a class="famcard" href="${href}">${icon}<span><b>${esc(name)}</b><small>${esc(blurb)}</small></span></a>`).join("")}</div></section>
-      ${mine.length ? `<section class="section"><h2>Recent</h2><div class="recent">${mine.slice(0, 8).map(d => `<div class="recentrow"><button data-open="${d.id}">${ICONS[TYPES[d.type].icon]}<span><b>${esc(d.title)}</b><small>${TYPES[d.type].name}, ${new Date(d.updated).toLocaleDateString(undefined, { day: "numeric", month: "short" })}</small></span></button><button class="docmenu" data-docmenu="${d.id}" aria-label="Actions for ${esc(d.title)}" title="Rename, duplicate, download or delete">${DOTS}</button></div>`).join("")}</div></section>` : ""}
+      ${mine.length ? `<section class="section"><h2>Recent</h2><div class="recent">${mine.slice(0, 8).map(d => `<div class="recentrow"><button data-open="${esc(d.id)}">${ICONS[TYPES[d.type].icon]}<span><b>${esc(d.title)}</b><small>${TYPES[d.type].name}, ${new Date(d.updated).toLocaleDateString(undefined, { day: "numeric", month: "short" })}</small></span></button><button class="docmenu" data-docmenu="${esc(d.id)}" aria-label="Actions for ${esc(d.title)}" title="Rename, duplicate, download or delete">${DOTS}</button></div>`).join("")}</div></section>` : ""}
       <p class="privacy">${ICONS.lock}<span>Private by design: no account, no server and no tracking. Your work is saved in this browser only. Use Back up to keep a copy, especially for sensitive work such as genograms.</span></p>`;
     el.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.start != null) { const [t, , , tpl] = STARTS[+b.dataset.start]; create(t, tpl ? Modules[t].templates?.[tpl] : null); } if (b.dataset.new) create(b.dataset.new); if (b.dataset.docmenu) { const d = docs.find(x => x.id === b.dataset.docmenu); if (d) docMenu(b, d); return; } if (b.dataset.open) open(b.dataset.open); if (b.hasAttribute("data-tour")) tour(); });
     body.append(el); renderRail();
@@ -157,7 +160,10 @@ const App = (() => {
   $("#homeBtn").onclick = () => { if (current) persist(current); location.href = "home.html"; }; $("#search").addEventListener("input", renderRail);
   $("#exportAll").onclick = () => { download(new Blob([JSON.stringify({ kind: "ifleavesweave-backup", v: 1, saved: new Date().toISOString(), docs }, null, 1)], { type: "application/json" }), `ifleavesweave-backup-${new Date().toISOString().slice(0, 10)}.json`); toast("Backup saved. Keep it somewhere safe."); };
   $("#importBtn").onclick = () => $("#fileIn").click();
-  $("#fileIn").onchange = async () => { const f = $("#fileIn").files[0]; $("#fileIn").value = ""; if (!f) return; try { const d = JSON.parse(await f.text()); const incoming = /backup$/.test(d.kind || "") ? d.docs : /-doc$/.test(d.kind || "") ? [d.doc] : null; if (!incoming) throw 0; let n = 0; for (const doc of incoming) { if (!Modules[doc.type]) continue; if (docs.some(x => x.id === doc.id)) doc.id = uid(); docs.push(doc); await Store.put(doc); n++; } renderRail(); toast(`Opened ${n} document${n === 1 ? "" : "s"}`); if (n === 1) open(incoming[0].id); } catch { toast("That isn’t a If Leaves Weave tools file."); } };
+  $("#fileIn").onchange = async () => { const f = $("#fileIn").files[0]; $("#fileIn").value = ""; if (!f) return; try { if (f.size > 5e7) throw 0; const d = JSON.parse(await f.text()); const incoming = /backup$/.test(d.kind || "") ? d.docs : /-doc$/.test(d.kind || "") ? [d.doc] : null; if (!Array.isArray(incoming)) throw 0; const kept = []; for (const doc of incoming.slice(0, 500)) { if (!doc || typeof doc !== "object" || !Modules[doc.type] || typeof doc.data !== "object" || !doc.data) continue;
+      if (doc.type === "board") { doc.data = Modules.board.clean(doc.data); if (!doc.data) continue; }
+      doc.id = uid(); doc.title = String(doc.title || "Imported").slice(0, 120); doc.created = Number.isFinite(+doc.created) ? +doc.created : Date.now(); doc.updated = Date.now();
+      docs.push(doc); await Store.put(doc); kept.push(doc); } if (!kept.length) throw 0; renderRail(); toast(`Opened ${kept.length} document${kept.length === 1 ? "" : "s"}`); if (kept.length === 1 && kept[0].type === TOOL) open(kept[0].id); } catch { toast("That isn’t a If Leaves Weave tools file."); } };
   $("#themeBtn").onclick = () => { const cur = document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"), nx = cur === "dark" ? "light" : "dark"; document.documentElement.dataset.theme = nx; try { localStorage.setItem("ifleavesweave-theme", nx); } catch {} };
   addEventListener("keydown", e => {
     const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) || document.activeElement?.isContentEditable, mod = e.ctrlKey || e.metaKey;
@@ -172,15 +178,23 @@ const App = (() => {
     const m = /^#import=([A-Za-z0-9_-]{16,})$/.exec(location.hash); if (!m) return false; history.replaceState(null, "", location.pathname);
     try {
       if (m[1].length > 3e6) throw 0; let b64 = m[1].replace(/-/g, "+").replace(/_/g, "/"); b64 += "=".repeat((4 - b64.length % 4) % 4);
-      const bin = atob(b64), bytes = Uint8Array.from(bin, c => c.charCodeAt(0)), text = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).text(), d = JSON.parse(text);
-      const doc = d?.doc; if (!/-doc$/.test(d?.kind || "") || !doc || doc.type !== TOOL || !Modules[doc.type] || typeof doc.data !== "object") throw 0;
-      if (doc.type === "board" && (!Array.isArray(doc.data.columns) || !Array.isArray(doc.data.cards) || !doc.data.columns.length)) throw 0;
+      const bin = atob(b64), bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+      const text = new TextDecoder().decode(await WallCode.throughCapped(new DecompressionStream("gzip"), bytes)), d = JSON.parse(text);
+      const doc = d?.doc; if (!/-doc$/.test(d?.kind || "") || !doc || doc.type !== TOOL || !["board", "wall"].includes(doc.type) || typeof doc.data !== "object" || !doc.data) throw 0;
+      if (doc.type === "board") { doc.data = Modules.board.clean(doc.data); if (!doc.data) throw 0; }
       if (doc.type === "wall") { if (!Array.isArray(doc.data.posts) || !Array.isArray(doc.data.sections) || !doc.data.sections.length) throw 0;
         const w = WallCode.cleanWall({ t: doc.title, d: doc.data.description, l: doc.data.layout, r: doc.data.reaction, s: doc.data.sections.map(s => ({ id: s.id, n: s.name })),
           p: doc.data.posts.map(p => ({ ...p, r: p.reactions, c: (p.comments || []).map(c => ({ a: c.author, t: c.text })) })) });     // cleaned like anything from someone else
         doc.data = { key: uid() + uid(), layout: w.layout, description: w.description, sections: w.sections, reaction: w.reaction, approve: true, allowImages: false,
           posts: w.posts.map(p => ({ ...p, status: "approved", hidden: false, comments: p.comments.map(c => ({ ...c, created: Date.now() })) })) }; }
-      doc.id = uid(); doc.title = String(doc.title || "Imported").slice(0, 120); doc.created = doc.updated = Date.now(); docs.push(doc); await Store.put(doc); open(doc.id);
+      doc.id = uid(); doc.title = String(doc.title || "Imported").slice(0, 120); doc.created = doc.updated = Date.now();
+      /* Nothing from a link is saved until the person opening it says so. */
+      const what = doc.type === "board" ? `${doc.data.cards.length} card${doc.data.cards.length === 1 ? "" : "s"} in ${doc.data.columns.length} column${doc.data.columns.length === 1 ? "" : "s"}`
+                                        : `${doc.data.posts.length} post${doc.data.posts.length === 1 ? "" : "s"}`;
+      const r = await dialog({ title: "Open this shared document?", body: `<p><b>${esc(doc.title)}</b> (${what}) arrived in a link. It has been checked and cleaned. Save it in this browser and open it?</p>`,
+        actions: [{ label: "Cancel", value: "" }, { label: "Save and open", primary: true, value: "ok" }] });
+      if (r?.value !== "ok") { toast("Nothing was saved."); return false; }
+      docs.push(doc); await Store.put(doc); open(doc.id);
       toast(d.from === "ai-benar" ? `Action board made from the AI Benar audit: ${doc.data.cards?.length || 0} actions` : "Document opened from the link", 5000); count(`${TOOL}_imported`); return true;
     } catch { toast("That link didn’t contain a document this tool can open."); return false; }
   }
