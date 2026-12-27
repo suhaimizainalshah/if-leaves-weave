@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<script>/* one-time move of settings and saved signatures stored under the old name (Folio) */try{for(let i=localStorage.length;i--;){const k=localStorage.key(i);if(k&&/^folio/.test(k)){const n=k.replace(/^folio/,"ifleavesweave");if(localStorage.getItem(n)===null)localStorage.setItem(n,localStorage.getItem(k));localStorage.removeItem(k)}}}catch(e){}</script>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://abacus.jasoncameron.dev; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>If Leaves Weave Sociogram</title>
 <meta name="description" content="Make a sociogram from who chose whom, with accurate network measures explained in plain English. Free, private and offline.">
@@ -31,7 +31,6 @@
 </div>
 <input type="file" id="fileIn" accept=".json,application/json" hidden>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script>window.IFLEAVES_TOOL = "sociogram";</script>
 <script src="studio/js/core.js"></script>
 <script src="studio/js/sna.js"></script>
 <script src="studio/js/board.js"></script>

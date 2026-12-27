@@ -1,5 +1,7 @@
 /* If Leaves Weave tools core: storage, history, canvas viewport, exports and small UI helpers. No server needed. */
 "use strict";
+/* one-time move of settings and saved signatures stored under the old name (Folio) */
+try { for (let i = localStorage.length; i--;) { const k = localStorage.key(i); if (k && /^folio/.test(k)) { const n = k.replace(/^folio/, "ifleavesweave"); if (localStorage.getItem(n) === null) localStorage.setItem(n, localStorage.getItem(k)); localStorage.removeItem(k); } } } catch {}
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const uid = () => Math.random().toString(36).slice(2, 10);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
