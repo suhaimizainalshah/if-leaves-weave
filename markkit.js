@@ -8,6 +8,14 @@ const STAMPS = { tick: "✓", cross: "✗", q: "?", star: "★", smile: "☺", g
 const BANK = ["Good explanation", "Show your working", "Check your units", "Spelling", "Needs evidence", "Well structured", "Add a reference", "Excellent!", "Look again at the question", "Careful with the sign"];
 const TOOLS = [["select", "Select and move", "V"], ["pen", "Pen", "P"], ["hl", "Highlighter", "H"], ["line", "Line", "L"], ["arrow", "Arrow", "A"], ["rect", "Box", "R"], ["ellipse", "Circle", "O"], ["strike", "Strike through", "K"], ["text", "Text comment", "T"], ["stamp", "Stamp", "S"], ["mark", "Marks", "M"], ["audio", "Audio comment", "U"], ["erase", "Eraser", "E"]];
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+/* Marks can come from a file someone else made, so keep only plain ids, real numbers, hex colours and recorded audio. */
+const num = v => Number.isFinite(+v) ? +v : 0, NUMS = ["x", "y", "w", "h", "x1", "y1", "x2", "y2", "size", "width", "value", "page", "dur"];
+const tidy = list => (Array.isArray(list) ? list : []).filter(a => a && typeof a === "object").map(a => { const o = { ...a, id: String(a.id).replace(/[^\w-]/g, "") };
+  for (const k of NUMS) if (k in o) o[k] = num(o[k]);
+  if ("color" in o && !/^#[0-9a-f]{3,8}$/i.test(o.color)) o.color = INKS[0][0];
+  if ("pts" in o) o.pts = (Array.isArray(o.pts) ? o.pts : []).map(p => [num(p?.[0]), num(p?.[1])]);
+  if ("src" in o && !/^data:audio\/[^"'<>&\s]+$/i.test(o.src)) o.src = "";
+  return o; });
 const CSS = `.mk{display:grid;grid-template-columns:auto minmax(0,1fr) 270px;height:100%;min-height:0;font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--mk-ink,#16181d);background:var(--mk-bg,#eef0f4)}
 @media (max-width:900px){.mk{grid-template-columns:1fr;height:auto}.mk-side{order:3}}
 .mk-tools{display:flex;flex-direction:column;gap:4px;padding:8px;background:var(--mk-card,#fff);border-right:1px solid var(--mk-line,#d7dbe3);overflow:auto}
@@ -30,7 +38,7 @@ const CSS = `.mk{display:grid;grid-template-columns:auto minmax(0,1fr) 270px;hei
 
 function mount(root, opts) {
   if (!document.getElementById("mk-css")) { const st = document.createElement("style"); st.id = "mk-css"; st.textContent = CSS; document.head.append(st); }
-  const S = { tool: "pen", ink: INKS[0][0], width: 4, stamp: "tick", markVal: 1, bankPick: null, pages: opts.pages, annots: opts.annots || [], sel: null, outOf: opts.outOf || "", student: opts.student || "", overall: opts.overall || "", title: opts.title || "Marked work" };
+  const S = { tool: "pen", ink: INKS[0][0], width: 4, stamp: "tick", markVal: 1, bankPick: null, pages: opts.pages, annots: tidy(opts.annots), sel: null, outOf: opts.outOf || "", student: opts.student || "", overall: opts.overall || "", title: opts.title || "Marked work" };
   let bank; try { bank = JSON.parse(localStorage.getItem("markkit-bank")) || BANK; } catch { bank = BANK; }
   const hist = [JSON.stringify(S.annots)], fut = [];
   const commit = () => { hist.push(JSON.stringify(S.annots)); if (hist.length > 150) hist.shift(); fut.length = 0; draw(); opts.onChange?.(state()); };
