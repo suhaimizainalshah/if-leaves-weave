@@ -748,7 +748,7 @@ async function buildPdf(list = pages, { decorate = true, onProgress } = {}) {
   for (let i = 0; i < list.length; i++) {
     const p = list[i], s = sources[p.src], d = dims(p); let page, box;
     if (s.kind === "pdf") {
-      if (!libs.has(p.src)) libs.set(p.src, await fillForm(await PDFDocument.load(s.bytes, { ignoreEncryption: true }), s));
+      if (!libs.has(p.src)) libs.set(p.src, tagPages(await fillForm(await PDFDocument.load(s.bytes, { ignoreEncryption: true }), s), p.src));
       [page] = await out.copyPages(libs.get(p.src), [p.index]); out.addPage(page);
       page.setRotation(degrees(d.R)); box = page.getCropBox();
     } else {
@@ -784,11 +784,11 @@ async function buildPdf(list = pages, { decorate = true, onProgress } = {}) {
     onProgress && onProgress((i + 1) / list.length);
     if (i % 5 === 4) await tick();
   }
-  const meta = k => ($("#m" + k)?.value || "").trim();
-  out.setTitle(meta("Title") || safeName()); out.setProducer("If Leaves Weave"); out.setCreator("If Leaves Weave");
+  const hasRd = list.some(p => p.annots.some(a => a.kind === "rd")), meta = k => { const v = ($("#m" + k)?.value || "").trim(); return hasRd ? hideGone(v) : v; };
+  out.setTitle(meta("Title") || (hasRd ? hideGone(safeName()) : safeName())); out.setProducer("If Leaves Weave"); out.setCreator("If Leaves Weave");
   if (meta("Author")) out.setAuthor(meta("Author")); if (meta("Subject")) out.setSubject(meta("Subject"));
   if (meta("Keywords")) out.setKeywords(meta("Keywords").split(",").map(k => k.trim()).filter(Boolean));
-  let bytes = await out.save();
+  await dropStrays(out); let bytes = await out.save();
   const red = list.map((p, i) => (p.annots.some(a => a.type === "rect" && a.kind === "rd") ? i : -1)).filter(i => i >= 0);
   if (red.length) bytes = await flattenRedacted(bytes, red);
   return bytes;
@@ -803,7 +803,7 @@ function rasterText(a) {
 async function exportPdf(list = pages, name = `${safeName()}.pdf`) {
   if (E.editing) endEdit();
   try { busy("Preparing your PDF", 0); const bytes = await buildPdf(list, { onProgress: f => busy("Preparing your PDF", f * 100) }); busy(false); download(new Blob([bytes], { type: "application/pdf" }), name); count("downloads");
-    if (list.some(p => p.annots.some(a => a.kind === "rd"))) { const h = await crypto.subtle.digest("SHA-256", bytes); lastRedaction = { name, at: new Date(), size: bytes.length, hash: [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, "0")).join(""), pages: list.map((p, i) => p.annots.some(a => a.kind === "rd") ? i + 1 : 0).filter(Boolean), total: list.length }; syncReport(); } toast(`Downloaded ${name} (${kb(bytes.length)})`); }
+    if (list.some(p => p.annots.some(a => a.kind === "rd"))) { const h = await crypto.subtle.digest("SHA-256", bytes); lastRedaction = { name, at: new Date(), size: bytes.length, hash: [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, "0")).join(""), pages: list.map((p, i) => p.annots.some(a => a.kind === "rd") ? i + 1 : 0).filter(Boolean), total: list.length }; syncReport(); } if (list.some(p => p.annots.some(a => a.kind === "rd")) && hideGone(name) !== name) toast(`Downloaded. The file name still shows a detail you removed, so rename the file before you share it.`, 8000); else toast(`Downloaded ${name} (${kb(bytes.length)})`); }
   catch (err) { console.error(err); busy(false); toast("Couldn’t build the PDF. One of the files may be damaged or protected.", 4500); }
 }
 $("#dlBtn").onclick = () => exportPdf();
@@ -1164,9 +1164,10 @@ async function fillForm(doc, s) {
 }
 
 /* ============ True redaction ============ */
+const hideGone = v => arGone.reduce((t, g) => t.replace(new RegExp(g.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), "[removed]"), v);
 async function flattenRedacted(bytes, idxs) {
   const src = await PDFDocument.load(bytes), out = await PDFDocument.create(), doc = await pdfjsLib.getDocument({ data: bytes.slice() }).promise;
-  const set = new Set(idxs);
+  const set = new Set(idxs); tagPages(src, "p");
   for (let i = 0; i < src.getPageCount(); i++) {
     if (!set.has(i)) { const [pg] = await out.copyPages(src, [i]); out.addPage(pg); continue; }
     const pg = await doc.getPage(i + 1), vp = pg.getViewport({ scale: 200 / 72 }), base = pg.getViewport({ scale: 1 }), c = document.createElement("canvas");
@@ -1178,7 +1179,45 @@ async function flattenRedacted(bytes, idxs) {
   doc.destroy();
   ["Title", "Author", "Subject"].forEach(k => { try { const v = src["get" + k](); if (v) out["set" + k](v); } catch {} });
   out.setProducer("If Leaves Weave"); count("redact");
+  await out.flush(); out.getPages().forEach(pg => dropUnusedPictures(out, pg)); await dropStrays(out);
   return out.save();
+}
+/* Copying a page also copies whatever it points to. A link or a form field can point to another page, so the original of a redacted or
+   deleted page could stay hidden inside the file. This removes every page that isn't in the document, then everything only it used. */
+const PAGE_TAG = "IfLeavesWeavePage", tagPages = (doc, name) => { doc.getPages().forEach((p, i) => p.node.set(window.PDFLib.PDFName.of(PAGE_TAG), window.PDFLib.PDFString.of(`${name}:${i}`))); return doc; }; // so a link can find its page again after copying
+async function dropStrays(out) {
+  await out.flush(); // write new pictures and fonts first, so they count as used
+  const L = window.PDFLib, N = k => L.PDFName.of(k), cx = out.context, live = new Map(out.getPages().map(p => [p.node, p.ref])), isDict = o => o instanceof L.PDFDict, isArr = o => o instanceof L.PDFArray;
+  const tagOf = o => isDict(o) ? o.lookup(N(PAGE_TAG))?.asString() : undefined, byTag = new Map(); for (const [node, ref] of live) { const t = tagOf(node); if (t && !byTag.has(t)) byTag.set(t, ref); }
+  const pageRef = v => live.get(cx.lookup(v)) || byTag.get(tagOf(cx.lookup(v))); // the page in this document that a reference means, if it is still here
+  const kept = new Set();
+  for (const node of live.keys()) { const an = node.lookup(N("Annots")); if (!isArr(an)) continue;
+    for (let i = an.size() - 1; i >= 0; i--) { const a = an.lookup(i); if (!isDict(a)) continue;
+      const act = a.lookup(N("A")), dest = a.lookup(N("Dest")) || (isDict(act) && act.lookup(N("D"))); // a link to a page that isn't here leads nowhere, so it goes
+      if (a.get(N("Subtype")) === N("Link") && isArr(dest) && dest.get(0) instanceof L.PDFRef && !pageRef(dest.get(0))) { an.remove(i); continue; }
+      for (let f = a; isDict(f) && !kept.has(f); f = f.lookup(N("Parent"))) kept.add(f); } }
+  // form fields: keep only the branches that lead to a box on a page that is still here
+  for (const f of kept) { const kids = f.lookup(N("Kids")); if (isArr(kids)) for (let i = kids.size() - 1; i >= 0; i--) if (!kept.has(kids.lookup(i))) kids.remove(i); }
+  const moved = new Map(); for (const [ref, o] of cx.enumerateIndirectObjects()) if (isDict(o) && !live.has(o) && o.get(N("Type")) === N("Page")) { moved.set(ref, pageRef(ref)); cx.delete(ref); }
+  // walk everything the document uses, pointing links at the pages themselves, then delete the rest
+  const seen = new Set(), todo = [cx.trailerInfo.Root, cx.trailerInfo.Info, cx.trailerInfo.Encrypt, cx.trailerInfo.ID], fix = v => moved.get(v) || v, gone = v => v instanceof L.PDFRef && !cx.lookup(v);
+  while (todo.length) { const o = todo.pop(); if (!o || seen.has(o)) continue; seen.add(o);
+    if (o instanceof L.PDFRef) todo.push(cx.lookup(o));
+    else if (isArr(o)) for (let i = 0; i < o.size(); i++) { const v = fix(o.get(i)); o.set(i, gone(v) ? L.PDFNull : v); todo.push(v); }
+    else if (isDict(o)) for (const [k, w] of o.entries()) { const v = fix(w); if (gone(v)) o.delete(k); else o.set(k, v); todo.push(v); }
+    else if (o.dict) todo.push(o.dict); }
+  for (const [ref] of cx.enumerateIndirectObjects()) if (!seen.has(ref)) cx.delete(ref);
+  for (const node of live.keys()) node.delete(N(PAGE_TAG));
+}
+/* Some PDFs list every picture in the document on every page. In a redacted file, keep only the ones each page draws. */
+function dropUnusedPictures(out, page) {
+  const L = window.PDFLib, N = k => L.PDFName.of(k), cx = out.context, res = page.node.Resources(), xo = res?.lookup(N("XObject")); if (!(xo instanceof L.PDFDict)) return;
+  const text = o => { o = cx.lookup(o); if (o instanceof L.PDFArray) return o.asArray().map(text).join("\n"); if (!o) return ""; const b = o instanceof L.PDFRawStream ? L.decodePDFRawStream(o).decode() : o.getUnencodedContents(); let t = ""; for (let i = 0; i < b.length; i += 8192) t += String.fromCharCode(...b.subarray(i, i + 8192)); return t; };
+  try {
+    const keep = new Map(), todo = [text(page.node.get(N("Contents")))];
+    while (todo.length) { const t = todo.pop(); for (const [k, v] of xo.entries()) { if (keep.has(k) || !t.includes(k.asString())) continue; keep.set(k, v); const f = cx.lookup(v); if (f?.dict?.get(N("Subtype")) === N("Form")) todo.push(text(v)); } }
+    const d = cx.obj({}), r = res.clone(cx); keep.forEach((v, k) => d.set(k, v)); r.set(N("XObject"), d); page.node.set(N("Resources"), r);
+  } catch (e) { console.warn("Pictures kept", e); }
 }
 
 
@@ -1238,23 +1277,30 @@ async function arFind() {
           const boxes = [...segs.entries()].map(([it, [a, b]]) => box(it, a, b + 1));
           if (boxes.length && !arFound.some(f => f.page === pi && f.text === m[0] && Math.abs(f.boxes[0].x - boxes[0].x) < .002 && Math.abs(f.boxes[0].y - boxes[0].y) < .002)) arFound.push({ id: arFound.length, page: pi, kind: p.label, text: m[0], boxes, on: true }); } }
       }
+      // form boxes, comments and links hold text that isn't part of the page's own text
+      for (const an of await pg.getAnnotations()) { const t = [an.fieldValue, an.contentsObj?.str, an.titleObj?.str, an.url && decodeURIComponentSafe(an.url)].flat().filter(v => typeof v === "string" && v).join("\n"); if (!t) continue; textChars += t.length;
+        const [ax, ay, bx, by] = vp.convertToViewportRectangle(an.rect), x0 = clamp01(Math.min(ax, bx) / vp.width), y0 = clamp01(Math.min(ay, by) / vp.height), r = { x: x0, y: y0, w: Math.max(.01, clamp01(Math.max(ax, bx) / vp.width) - x0), h: Math.max(.01, clamp01(Math.max(ay, by) / vp.height) - y0) };
+        for (const p of [...kinds.map(k => AR_PATTERNS[k]), ...wordRes]) { p.re.lastIndex = 0; for (const m of t.matchAll(p.re)) if (m[0].trim() && (!p.check || p.check(m[0])) && !arFound.some(f => f.page === pi && f.text === m[0] && overlaps(f.boxes[0], r))) arFound.push({ id: arFound.length, page: pi, kind: p.label, text: m[0], boxes: [r], on: true, where: an.subtype === "Widget" ? "form box" : an.subtype === "Link" ? "link" : "comment" }); } }
       busy(`Page ${pi + 1} of ${doc.numPages}`, (pi + 1) / doc.numPages * 100);
     }
     doc.destroy();
   } catch (e) { console.error(e); busy(false); return toast("Couldn’t read the text of this PDF."); }
   busy(false); arRender(textChars);
 }
+const clamp01 = v => Math.min(1, Math.max(0, v)), overlaps = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+const decodeURIComponentSafe = u => { try { return decodeURIComponent(u); } catch { return u; } };
+let arGone = []; // text marked for redaction, so the title and file name can be checked for it too (kept only while this page is open)
 const arMask = t => t.length <= 4 ? "••••" : t.slice(0, 2) + "•".repeat(Math.max(2, t.length - 4)) + t.slice(-2);
 function arRender(textChars) {
   const out = document.getElementById("arOut");
   if (!textChars) { out.innerHTML = `<p class="note warn">This PDF has no readable text: it may be a scan. Use <b>Read text</b> first to make it searchable, then try again.</p>`; return; }
   if (!arFound.length) { out.innerHTML = `<p class="note">Nothing found for the details you chose. Check the pages yourself too: no automatic search catches everything.</p>`; return; }
   const groups = {}; arFound.forEach(f => (groups[f.kind] ||= []).push(f));
-  out.innerHTML = `<p class="note"><b>${arFound.length}</b> found. Untick anything that should stay visible.</p><div class="ar-list">${Object.entries(groups).map(([k, l]) => `<h3>${esc(k)} (${l.length})</h3>${l.map(f => `<label class="check ar-item"><input type="checkbox" data-arf="${f.id}" ${f.on ? "checked" : ""}><span><b>${esc(arMask(f.text))}</b> <small>page ${f.page + 1}</small></span><button class="ghost" data-arshow="${f.id}" title="Show where it is" type="button">Show</button></label>`).join("")}`).join("")}</div>
+  out.innerHTML = `<p class="note"><b>${arFound.length}</b> found. Untick anything that should stay visible.</p><div class="ar-list">${Object.entries(groups).map(([k, l]) => `<h3>${esc(k)} (${l.length})</h3>${l.map(f => `<label class="check ar-item"><input type="checkbox" data-arf="${f.id}" ${f.on ? "checked" : ""}><span><b>${esc(arMask(f.text))}</b> <small>page ${f.page + 1}${f.where ? `, in a ${f.where}` : ""}</small></span><button class="ghost" data-arshow="${f.id}" title="Show where it is" type="button">Show</button></label>`).join("")}`).join("")}</div>
     <button class="btn primary" id="arMark">Mark ${arFound.filter(f => f.on).length} for redaction</button><p class="note">Text is shown partly hidden here for privacy. After marking, check every page, then download: marked pages are flattened so the text is gone for good.</p>`;
   out.querySelectorAll("[data-arf]").forEach(c => c.onchange = () => { arFound[+c.dataset.arf].on = c.checked; document.getElementById("arMark").textContent = `Mark ${arFound.filter(f => f.on).length} for redaction`; });
   out.querySelectorAll("[data-arshow]").forEach(b => b.onclick = () => { const f = arFound[+b.dataset.arshow]; openEditor(f.page); toast(`Page ${f.page + 1}: ${f.kind}`); });
-  document.getElementById("arMark").onclick = () => { const chosen = arFound.filter(f => f.on); if (!chosen.length) return toast("Nothing is ticked."); commit(); let n = 0;
+  document.getElementById("arMark").onclick = () => { const chosen = arFound.filter(f => f.on); if (!chosen.length) return toast("Nothing is ticked."); commit(); let n = 0; arGone.push(...chosen.map(f => f.text));
     chosen.forEach(f => f.boxes.forEach(bx => { pages[f.page].annots.push({ id: uid("a"), type: "rect", kind: "rd", x: +bx.x.toFixed(5), y: +bx.y.toFixed(5), w: +bx.w.toFixed(5), h: +bx.h.toFixed(5), color: "#000000", src: "auto", what: f.kind, item: f.id }); n++; }));
     renderGrid(); try { renderLayer(); } catch {} count("autoredact"); toast(`${chosen.length} item${chosen.length > 1 ? "s" : ""} marked. Check each page, then download to remove them permanently.`, 6000); out.innerHTML = `<p class="note">Marked ${chosen.length} item${chosen.length > 1 ? "s" : ""} (${n} box${n > 1 ? "es" : ""}). Undo removes them. Run Find again after changes.</p>`; };
 }

@@ -1,0 +1,17 @@
+{
+  "name": "If Leaves Weave",
+  "short_name": "Leaves Weave",
+  "description": "Free, private tools for documents, plans and people.",
+  "start_url": "home.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f7fb",
+  "theme_color": "#1f5f4a",
+  "icons": [
+    {
+      "src": "logo.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
