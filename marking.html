@@ -22,7 +22,7 @@ header input{font:inherit;border:1px solid #d5d9e2;border-radius:8px;padding:5px
 <script type="module">
 import * as pdfjsLib from "./vendor/pdf.min.mjs";
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL("./vendor/pdf.worker.min.mjs", import.meta.url).href;
-const $ = s => document.querySelector(s), download = (blob, name) => { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
+const $ = s => document.querySelector(s), esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])), download = (blob, name) => { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
 const slug = () => ($("#title").value || "feedback").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50) || "feedback";
 let file = null, bytes = null, isPdf = false, kit = null, resume = null;
 const drop = $("#drop"); drop.onclick = () => $("#fileIn").click(); drop.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("#fileIn").click(); } };
@@ -30,7 +30,7 @@ const drop = $("#drop"); drop.onclick = () => $("#fileIn").click(); drop.onkeydo
 drop.addEventListener("drop", e => { e.preventDefault(); if (e.dataTransfer.files[0]) open(e.dataTransfer.files[0]); }); $("#fileIn").onchange = e => { if (e.target.files[0]) open(e.target.files[0]); };
 $("#resumeBtn").onclick = () => $("#resumeIn").click();
 $("#resumeIn").onchange = async e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; try { resume = JSON.parse(await f.text()); if (resume.kind !== "ifleavesweave-marking") throw 0; $("#title").value = resume.title || $("#title").value;
-  if (kit) return alert("Open the same work again to continue: choose the file, and the saved marks are added."); drop.innerHTML = `Now choose the work these marks belong to: <b>${resume.file || "the same file"}</b>`; } catch { alert("That isn’t a saved marking from If Leaves Weave."); } };
+  if (kit) return alert("Open the same work again to continue: choose the file, and the saved marks are added."); drop.innerHTML = `Now choose the work these marks belong to: <b>${esc(resume.file || "the same file")}</b>`; } catch { alert("That isn’t a saved marking from If Leaves Weave."); } };
 
 async function open(f) {
   file = f; bytes = new Uint8Array(await f.arrayBuffer()); isPdf = bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46;

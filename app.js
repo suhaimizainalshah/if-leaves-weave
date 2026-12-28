@@ -599,7 +599,7 @@ function renderProps() {
     else box.innerHTML = "";
     return;
   }
-  if (a.type === "field") { $("#propTitle").textContent = `${FIELD_LABEL[a.kind]} field`; box.innerHTML = `<div class="group"><span class="lbl">For</span><select id="fSigner">${REQ.signers.map(g => `<option value="${g.id}"${g.id === a.signer ? " selected" : ""}>${esc(g.name || "Unnamed signer")}</option>`).join("")}</select></div><div class="row2"><button class="btn" id="aDup">Duplicate</button><button class="btn danger" id="aDel">Delete</button></div>`; return; }
+  if (a.type === "field") { $("#propTitle").textContent = `${FIELD_LABEL[a.kind]} field`; box.innerHTML = `<div class="group"><span class="lbl">For</span><select id="fSigner">${REQ.signers.map(g => `<option value="${esc(g.id)}"${g.id === a.signer ? " selected" : ""}>${esc(g.name || "Unnamed signer")}</option>`).join("")}</select></div><div class="row2"><button class="btn" id="aDup">Duplicate</button><button class="btn danger" id="aDel">Delete</button></div>`; return; }
   const names = { text: "Text", img: "Image", rect: a.kind === "hl" ? "Highlight" : a.kind === "rd" ? "Redaction" : "Whiteout", pen: "Drawing", mark: a.glyph === "tick" ? "Tick" : "Cross" };
   $("#propTitle").textContent = names[a.type];
   let h = "";
@@ -941,17 +941,17 @@ function fieldHTML(a, s, box) {
     if (v) inner = v.img ? `<img src="${v.img}" alt="">` : `<span class="fv">${esc(v.text)}</span>`;
     if (mine) attrs = ` tabindex="0" role="button" aria-label="${FIELD_LABEL[a.kind]} field${v ? ", filled. Press Enter to change" : ", required. Press Enter to fill in"}"`;
   } else label = `${FIELD_LABEL[a.kind]}<br>${esc(signerName(a.signer))}`;
-  return `<div class="an field${cls}${s}" data-id="${a.id}" style="${box}--fc:${col}"${attrs}>${label ? `<span class="fl">${label}</span>` : ""}${inner}${SIGN ? "" : '<span class="rs"></span>'}</div>`;
+  return `<div class="an field${cls}${s}" data-id="${esc(a.id)}" style="${box}--fc:${esc(col)}"${attrs}>${label ? `<span class="fl">${label}</span>` : ""}${inner}${SIGN ? "" : '<span class="rs"></span>'}</div>`;
 }
 
 /* --- sender: build the request --- */
 function syncRequest() { renderSigners(); syncCounts(); }
 function renderSigners() {
   $("#signers").innerHTML = REQ.signers.map((g, i) => `
-    <div class="signer" data-sid="${g.id}"><span class="dot" style="background:${g.color}" aria-hidden="true"></span><strong>Signer ${i + 1}</strong>
-      ${REQ.signers.length > 1 ? `<button class="ib" data-rm="${g.id}" aria-label="Remove signer ${i + 1}" title="Remove"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>` : "<span></span>"}
-      <div class="two"><label class="sr" for="sn_${g.id}">Signer ${i + 1} name</label><input type="text" id="sn_${g.id}" data-k="name" placeholder="Full name" value="${esc(g.name)}" autocomplete="off">
-      <label class="sr" for="se_${g.id}">Signer ${i + 1} email</label><input type="text" id="se_${g.id}" data-k="email" inputmode="email" placeholder="Email address" value="${esc(g.email)}" autocomplete="off"></div></div>`).join("");
+    <div class="signer" data-sid="${esc(g.id)}"><span class="dot" style="background:${esc(g.color)}" aria-hidden="true"></span><strong>Signer ${i + 1}</strong>
+      ${REQ.signers.length > 1 ? `<button class="ib" data-rm="${esc(g.id)}" aria-label="Remove signer ${i + 1}" title="Remove"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>` : "<span></span>"}
+      <div class="two"><label class="sr" for="sn_${esc(g.id)}">Signer ${i + 1} name</label><input type="text" id="sn_${esc(g.id)}" data-k="name" placeholder="Full name" value="${esc(g.name)}" autocomplete="off">
+      <label class="sr" for="se_${esc(g.id)}">Signer ${i + 1} email</label><input type="text" id="se_${esc(g.id)}" data-k="email" inputmode="email" placeholder="Email address" value="${esc(g.email)}" autocomplete="off"></div></div>`).join("");
   $("#addSigner").hidden = REQ.signers.length >= SIGNER_COLORS.length;
 }
 function syncCounts() {
@@ -960,7 +960,7 @@ function syncCounts() {
   const counts = REQ.signers.map(g => [g, allFields().filter(f => f.a.signer === g.id).length]);
   $("#fieldCount").textContent = counts.map(([g, n]) => `${g.name || "Unnamed signer"}: ${n} field${n === 1 ? "" : "s"}`).join(". ") + ".";
 }
-function renderWho() { $("#whoFor").innerHTML = REQ.signers.map((g, i) => `<button class="chip" role="radio" data-who="${g.id}" aria-pressed="${g.id === REQ.cur}"><i style="background:${g.color}"></i>${esc(g.name || `Signer ${i + 1}`)}</button>`).join(""); }
+function renderWho() { $("#whoFor").innerHTML = REQ.signers.map((g, i) => `<button class="chip" role="radio" data-who="${esc(g.id)}" aria-pressed="${g.id === REQ.cur}"><i style="background:${esc(g.color)}"></i>${esc(g.name || `Signer ${i + 1}`)}</button>`).join(""); }
 $("#signers").addEventListener("input", e => { const row = e.target.closest("[data-sid]"); if (!row) return; const g = REQ.signers.find(x => x.id === row.dataset.sid); g[e.target.dataset.k] = e.target.value.trim(); renderWho(); if (view === "edit") renderLayer(); else scheduleGrid(); });
 $("#signers").addEventListener("change", () => syncCounts());
 $("#signers").addEventListener("click", e => { const b = e.target.closest("[data-rm]"); if (!b) return; if (allFields().some(f => f.a.signer === b.dataset.rm) && !confirm("Remove this signer and their fields?")) return; commit(); pages.forEach(p => (p.annots = p.annots.filter(a => !(a.type === "field" && a.signer === b.dataset.rm)))); REQ.signers = REQ.signers.filter(g => g.id !== b.dataset.rm); syncRequest(); refresh(); });
@@ -1010,7 +1010,7 @@ function startSigning(srcIndex) {
   if (!pending.length) { $("#whoAmI").hidden = true; showDone(true); }
   else {
     $("#whoAmI").hidden = false;
-    $("#whoList").innerHTML = pending.map(g => `<button class="signer" role="radio" aria-checked="false" data-me="${g.id}" style="text-align:left;background:var(--panel);cursor:pointer"><span class="dot" style="background:${g.color}"></span><span><strong>${esc(g.name)}</strong>${g.email ? `<br><span class="note">${esc(g.email)}</span>` : ""}</span><span></span></button>`).join("");
+    $("#whoList").innerHTML = pending.map(g => `<button class="signer" role="radio" aria-checked="false" data-me="${esc(g.id)}" style="text-align:left;background:var(--panel);cursor:pointer"><span class="dot" style="background:${esc(g.color)}"></span><span><strong>${esc(g.name)}</strong>${g.email ? `<br><span class="note">${esc(g.email)}</span>` : ""}</span><span></span></button>`).join("");
     if (pending.length === 1) chooseMe(pending[0].id);
   }
   tool = "edit"; openEditor(0);
@@ -1025,7 +1025,7 @@ function chooseMe(id) {
 function syncSigning() {
   const f = myFields(), done = f.filter(x => SIGN.values[x.a.id]).length;
   $("#progressL").textContent = `${done} of ${f.length} field${f.length === 1 ? "" : "s"} done`; $("#sigBar").style.width = (f.length ? done / f.length * 100 : 0) + "%";
-  $("#flist").innerHTML = f.map(({ a, i }) => `<li><button class="${SIGN.values[a.id] ? "done" : ""}" data-go="${a.id}"><span class="st" aria-hidden="true">${SIGN.values[a.id] ? "✓" : ""}</span>${FIELD_LABEL[a.kind]}<span class="note" style="margin-left:auto">Page ${i + 1}</span></button></li>`).join("");
+  $("#flist").innerHTML = f.map(({ a, i }) => `<li><button class="${SIGN.values[a.id] ? "done" : ""}" data-go="${esc(a.id)}"><span class="st" aria-hidden="true">${SIGN.values[a.id] ? "✓" : ""}</span>${FIELD_LABEL[a.kind]}<span class="note" style="margin-left:auto">Page ${i + 1}</span></button></li>`).join("");
   $("#nextField").hidden = done === f.length; $("#finishSign").disabled = !(done === f.length && $("#consent").checked);
 }
 $("#consent").addEventListener("change", syncSigning);

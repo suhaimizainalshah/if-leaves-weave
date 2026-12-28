@@ -238,4 +238,6 @@ A dated record of significant events for casework and safeguarding: date (or app
 
 `pip install playwright pymupdf && python tests/test_redaction.py`: redacted details and deleted pages leave nothing behind anywhere in the downloaded file, form boxes and comments are searched, and ordinary pages, links and form fields are kept.
 
+`pip install playwright pymupdf && python tests/test_import_xss.py`: signature requests, saved marking, chronologies, ecomaps, rubrics and cards made by someone else open safely, and normal files still open unchanged.
+
 `python tests/test_offline.py`: the lists in `sw.js` are complete, every page opens without internet, and an update still arrives.
