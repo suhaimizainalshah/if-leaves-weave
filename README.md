@@ -1,6 +1,6 @@
 # If Leaves Weave
 
-**If Leaves Weave** is a family of free and private tools for documents, plans and people, like separate pages woven into one book. Everything runs in your browser: there are no accounts, nothing is uploaded, and the tools work offline once loaded.
+**If Leaves Weave** is a family of free and private tools for documents, plans and people, like separate pages woven into one book. Everything runs in your browser: there are no accounts, nothing is uploaded, and the tools work without internet once you have opened them.
 
 ## The tools at a glance
 
@@ -15,7 +15,7 @@
 | **Genogram** | `genogram.html` | Family maps and ecomaps for casework |
 | **Prototype** | `prototype.html` | Clickable app screens |
 
-The **home page** (`home.html`) lists every tool and your recent work.
+The PDF editor and the seven above share one design. Nine more have their own sections below: Ecomap, Maths, Cite, Study cards, Question bank, Mark, Rubric, Seating and Chronology. The **home page** (`home.html`) lists every tool and your recent work.
 
 ## If Leaves Weave PDF
 
@@ -49,8 +49,8 @@ The **home page** (`home.html`) lists every tool and your recent work.
 
 ### Redacting
 - **Redact by hand:** in Edit and sign, drag a black box over anything sensitive.
-- **Find and redact (optional):** switch it on under **Pages → Optional tools**. It finds Singapore NRIC and FIN numbers (including masked ones), Malaysian MyKad numbers, UK National Insurance numbers, phone numbers, email addresses and card numbers (checked with the Luhn test), and optionally long account numbers, dates, Singapore postal codes and any names you type. Every match is listed, partly hidden, so you can untick anything that should stay visible.
-- **True removal:** on download, every redacted page is rebuilt as an image, so hidden text is permanently removed, not just covered. Boxes are measured from the real letter widths, with a safety margin.
+- **Find and redact (optional):** switch it on under **Pages → Optional tools**. It searches the page text, form boxes, comments and web links. It finds Singapore NRIC and FIN numbers (including masked ones), Malaysian MyKad numbers, UK National Insurance numbers, phone numbers, email addresses and card numbers (checked with the Luhn test), and optionally long account numbers, dates, Singapore postal codes and any names you type. Every match is listed, partly hidden, so you can untick anything that should stay visible.
+- **True removal:** on download, every redacted page is rebuilt as an image, so hidden text is permanently removed, not just covered. The original page is also removed if a link or a form field elsewhere in the document points to it, and so are pages you delete or leave out. Details found by **Find and redact** are taken out of the document title and properties, and a message tells you when the file name still shows one. Boxes are measured from the real letter widths, with a safety margin.
 - **Redaction report:** a plain-text record of what was removed, on which pages and when, with the redacted PDF’s **SHA-256 fingerprint** and an optional name and reason (such as a PDPA access request). It never includes the removed details.
 
 ### Sharing and teaching
@@ -113,10 +113,10 @@ A wall of posts, like a padlet, that other people add to **without accounts or a
 - **Describe a screen:** a starter that builds a screen from a sentence, by rules, offline (no AI).
 - **Export:** a working clickable HTML prototype, or PNG pictures of screens.
 
-## Across all eight tools
+## Across the PDF editor and the seven document tools
 - **Home and navigation:** the logo in every tool goes to the home page; each tool’s **Home** button returns to its own templates and recent work; **Tools** (in the PDF tool) and **All If Leaves Weave tools** switch directly between tools.
 - **Document actions:** every document has a **⋯** menu in the sidebar, on the home screen and in the top bar, with **Rename**, **Duplicate**, **Download as a file** and **Delete**. Deleting asks first and offers **Undo** for a few seconds. On a selected document, F2 renames it and the Delete key deletes it.
-- **Saving:** the six document tools save automatically in the browser, with undo and redo. **Back up** saves every document from all six to one file, and **Open file** restores it on any device.
+- **Saving:** the seven document tools save automatically in the browser, with undo and redo. **Back up** saves every document from all seven to one file, and **Open file** restores it on any device.
 - **Send to If Leaves Weave PDF:** from Canvas, Maps, Sociogram, Genogram and Prototype, open the drawing as a PDF page to annotate, sign or redact. The hand-off stays on the device.
 - **Checking what files really are:** every file’s first bytes show its real format, whatever its name says. Programs or web pages disguised as documents (such as a Windows program renamed `invoice.pdf`) are refused; misnamed files open as what they really are, with a note; older `.doc` files and HEIC photos get advice.
 - **Compact mode:** **Compact** in the header (Ctrl+\ on Windows, Cmd+\ on a Mac) hides the side panel, which then slides in as a drawer.
@@ -125,7 +125,8 @@ A wall of posts, like a padlet, that other people add to **without accounts or a
 ## Compatibility
 - **Browsers:** current versions of Chrome, Edge, Firefox and Safari, on computers, tablets and phones.
 - **How to open it:** from a website (such as GitHub Pages) or a local web server. Browsers block parts of it when the files are opened directly from the computer.
-- **Offline:** everything works offline once loaded, except **Read text**, which downloads its recognition engine the first time it is used.
+- **Offline:** open the site once with internet and every page is kept on your device. A tool’s larger libraries are kept the first time it uses them. **Keep everything for offline** on the home page saves all of them (about 15 MB). **Read text** needs internet the first time you use each language, and **Cite** always needs it to look references up. With internet, you always get the newest version. The browser may clear kept files if the device runs short of space.
+- **Install it:** browsers that support it can install If Leaves Weave as an app from the address bar or the Share menu.
 - **Files it opens:** PDF; JPG, PNG, WebP, GIF, BMP and AVIF images; Word `.docx`; and PowerPoint `.pptx`.
 - **Files it saves:** PDF, Word (`.docx`), PowerPoint (`.pptx`), JPG, PNG, SVG, CSV, Markdown, plain text, ZIP, HTML (flipbooks and prototypes) and If Leaves Weave files (`.ifleavesweave.json`).
 - **Languages and scripts:** the interface is in English. Text recognition supports 12 languages. In PDFs it creates, non-Latin text (such as Chinese or Arabic) is saved as a crisp image of the text; Word to PDF warns when a document uses such scripts.
@@ -144,7 +145,7 @@ A wall of posts, like a padlet, that other people add to **without accounts or a
 - **Word to PDF simplifies layouts:** text boxes, columns, headers and footers may differ.
 - **PDF to Word rebuilds text, headings and lists,** not exact layouts; use Exact look when appearance matters. Scanned PDFs contain no text to extract until **Read text** is used.
 - **Compressing turns pages into images,** so their text can’t be selected or searched.
-- **Automatic searches can miss details,** such as names in images: check each page before sharing a redacted document.
+- **Automatic searches can miss details,** such as names in images: check each page before sharing a redacted document. If you draw boxes by hand, check the document properties and file name yourself too.
 - **The Wall is not live.** Posts arrive only when their writers send you their codes, and a shared link shows the wall as it was when the
   link was made. A live wall, where posts appear as they are written, would need a server, which If Leaves Weave does not use.
 - **Wall reactions and comments are yours:** they are added on your copy, for example while presenting. Contributors send posts, not likes.
@@ -168,9 +169,10 @@ All bundled in `vendor/` unless noted, and loaded only when needed.
 Licence texts for the Word libraries are in `vendor/LICENSE-*.txt`.
 
 ## Files
-- **Home page:** `home.html`, for all seven tools.
+- **Home page:** `home.html`, for all seventeen tools.
+- **Offline:** `sw.js` (with the list of files to keep), `offline.js` and `manifest.webmanifest`. When you add, rename or remove a file, update the lists in `sw.js`. `tests/test_offline.py` fails if they don’t match.
 - **If Leaves Weave PDF:** `index.html`, `app.js`, `extras.js` and `compact.js`.
-- **Document tools:** `boards.html`, `canvas.html`, `maps.html`, `sociogram.html`, `genogram.html` and `prototype.html`, sharing `studio/` (`studio.css` and `studio/js/`).
+- **Document tools:** `boards.html`, `canvas.html`, `wall.html`, `maps.html`, `sociogram.html`, `genogram.html` and `prototype.html`, sharing `studio/` (`studio.css` and `studio/js/`).
 - **Libraries and fonts:** `vendor/` and `fonts/`.
 
 ## Licence
@@ -233,3 +235,7 @@ A dated record of significant events for casework and safeguarding: date (or app
 
 ## Tests
 `pip install playwright pillow && python -m playwright install chromium && python tests/test_images_to_pdf.py`: Images to PDF with A4, US Letter and fit-to-image pages.
+
+`pip install playwright pymupdf && python tests/test_redaction.py`: redacted details and deleted pages leave nothing behind anywhere in the downloaded file, form boxes and comments are searched, and ordinary pages, links and form fields are kept.
+
+`python tests/test_offline.py`: the lists in `sw.js` are complete, every page opens without internet, and an update still arrives.

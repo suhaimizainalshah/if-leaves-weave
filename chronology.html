@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Chronology · If Leaves Weave</title>
-<link rel="icon" href="logo.png" type="image/png"><link rel="stylesheet" href="fonts/fonts.css"><link rel="stylesheet" href="kit.css">
+<link rel="icon" href="logo.png" type="image/png"><link rel="manifest" href="manifest.webmanifest"><script src="offline.js" defer></script><link rel="stylesheet" href="fonts/fonts.css"><link rel="stylesheet" href="kit.css">
 <style>
 #strip{width:100%;height:auto;background:#fff;border:1px solid var(--line);border-radius:12px}
 .sig{display:inline-block;font-size:12px;font-weight:800;padding:1px 8px;border-radius:999px}.sig.high{background:#c92a2a;color:#fff}.sig.medium{background:#f59f00;color:#1b1b1b}.sig.low{background:var(--line);color:var(--ink)}
@@ -31,7 +31,7 @@ table.grid td.d{white-space:nowrap;font-weight:700}table.grid td .src{color:var(
     <svg id="strip" viewBox="0 0 900 120" role="img" aria-labelledby="stripDesc"><desc id="stripDesc"></desc></svg>
     <div class="row noprint"><select id="fCat" aria-label="Show category" style="width:auto"></select><select id="fSig" aria-label="Show significance" style="width:auto"><option value="">All significance</option><option value="high">High only</option><option value="medium">Medium and high</option></select><input id="fText" class="grow" placeholder="Search the chronology" aria-label="Search"></div>
     <p class="hint" id="count" aria-live="polite"></p>
-    <table class="grid"><thead><tr><th>Date</th><th>Category</th><th>What happened</th><th>Significance</th><th>Action or outcome</th><th class="noprint"><span class="sr">Edit</span></th></tr></thead><tbody id="rows"></tbody></table>
+    <div class="scroll" tabindex="0" role="region" aria-label="Chronology table"><table class="grid"><thead><tr><th>Date</th><th>Category</th><th>What happened</th><th>Significance</th><th>Action or outcome</th><th class="noprint"><span class="sr">Edit</span></th></tr></thead><tbody id="rows"></tbody></table></div>
   </section>
 </main>
 <script src="kit.js"></script>

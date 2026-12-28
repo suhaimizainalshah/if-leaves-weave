@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>If Leaves Weave: free, private tools for documents, plans and people</title>
 <meta name="description" content="Seventeen free tools that run in your browser: a PDF editor, boards, a whiteboard, mind and concept maps, sociograms, genograms, ecomaps, maths, citations, study cards, a question bank, marking, rubrics, seating plans, chronologies and app prototypes. Nothing is uploaded.">
-<link rel="icon" href="logo.png" type="image/png">
+<link rel="icon" href="logo.png" type="image/png"><link rel="manifest" href="manifest.webmanifest"><script src="offline.js" defer></script>
 <link rel="stylesheet" href="fonts/fonts.css">
 <link rel="stylesheet" href="studio/studio.css">
 <style>
@@ -25,10 +25,11 @@ body{overflow:auto}.hub{max-width:1100px;margin:0 auto;padding:clamp(1rem,4vw,2.
   <div class="hub-top"><a class="brand" href="home.html" aria-label="If Leaves Weave home"><img src="logo.png" alt="" width="26" height="26"><span>If Leaves Weave</span></a><button class="ghost" id="themeBtn">Theme</button></div>
   <section class="hero"><svg class="contours" viewBox="0 0 520 420" aria-hidden="true" id="contours"></svg>
     <h1>Separate pages, woven into one.</h1>
-    <p>Seventeen free tools for documents, plans, learning and people. They run in your browser, work offline and keep everything on this device: no accounts, no uploads, no tracking.</p></section>
+    <p>Seventeen free tools for documents, plans, learning and people. They run in your browser, work offline and keep everything on this device: no accounts and no uploads.</p></section>
   <section class="section"><h2>Choose a tool</h2><div class="tools" id="tools"></div></section>
   <section class="section"><h2>Guides</h2><div class="tools" id="guides"></div></section>
   <section class="section" id="recentSec" hidden><h2>Your recent work</h2><div class="recent recentw" id="recent"></div></section>
+  <p class="privacy" id="offlineBox" hidden><span>Tools you open are kept for use without internet. To have all of them ready, save everything (about 15 MB).</span> <button class="btn" style="flex-shrink:0">Keep everything for offline</button></p>
   <p class="privacy" id="privacy"></p>
 </main>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
